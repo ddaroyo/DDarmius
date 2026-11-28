@@ -1,0 +1,9 @@
+services:
+  ddarmius:
+    build: .
+    container_name: ddarmius-webapp
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    volumes:
+      - ./data:/app/data

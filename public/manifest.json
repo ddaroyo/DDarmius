@@ -1,0 +1,27 @@
+{
+  "name": "DDarmius — Modern SSH & SFTP Client",
+  "short_name": "DDarmius",
+  "description": "Termius v8.0.2 Universal Web Edition for iPadOS, iOS, Android & Windows",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#141729",
+  "theme_color": "#141729",
+  "categories": ["developer", "utilities", "productivity"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

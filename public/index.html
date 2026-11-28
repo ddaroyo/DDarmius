@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#141729" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="DDarmius" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>DDarmius — Modern SSH &amp; SFTP Client</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/vendor/xterm.css" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Navigation Sidebar (iPadOS Split View / Windows / Desktop / Android Tablet) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-bar">
+        <img src="/icon-192.png" alt="DDarmius" class="brand-logo" />
+        <div>
+          <div class="brand-title">DDarmius</div>
+          <div class="brand-sub">Termius 8.0.2 Web</div>
+        </div>
+        <span class="platform-pill" id="platformBadge">WEB</span>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-item active" data-view="hosts">
+          <span class="nav-icon">🖥</span>
+          <span>Hosts Vault</span>
+          <span class="nav-badge" id="badgeHosts" style="display:none">0</span>
+        </button>
+        <button class="nav-item" data-view="terminal">
+          <span class="nav-icon">⌨️</span>
+          <span>Terminals</span>
+          <span class="nav-badge" id="badgeSessions" style="display:none">0</span>
+        </button>
+        <button class="nav-item" data-view="sftp">
+          <span class="nav-icon">📂</span>
+          <span>Dual SFTP</span>
+        </button>
+        <button class="nav-item" data-view="snippets">
+          <span class="nav-icon">⚡</span>
+          <span>Snippets</span>
+        </button>
+        <button class="nav-item" data-view="keychain">
+          <span class="nav-icon">🔑</span>
+          <span>Keychain</span>
+        </button>
+        <button class="nav-item" data-view="portforward">
+          <span class="nav-icon">🔀</span>
+          <span>Port Forwarding</span>
+          <span class="nav-badge" id="badgePF" style="display:none">0</span>
+        </button>
+        <button class="nav-item" data-view="knownhosts">
+          <span class="nav-icon">🛡</span>
+          <span>Known Hosts</span>
+        </button>
+        <button class="nav-item" data-view="themes">
+          <span class="nav-icon">🎨</span>
+          <span>Themes &amp; Fonts</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="quick-local-btn" id="btnQuickLocal">
+          <span>⚡</span> Local Bash 터미널 열기
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-area">
+      <!-- Top Quick Connect & Active Session Tabs -->
+      <header class="topbar">
+        <form class="quick-bar" id="quickConnectForm" autocomplete="off">
+          <span style="color:var(--green);font-weight:700;font-family:monospace;">&gt;_</span>
+          <input
+            type="text"
+            id="quickConnectInput"
+            placeholder="ssh user@host -p 22 (또는 local)"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
+          />
+          <button type="submit" class="btn btn-primary btn-sm">연결</button>
+        </form>
+
+        <div class="session-tabs" id="sessionTabs"></div>
+
+        <div class="topbar-actions">
+          <button class="btn btn-sm" id="btnToggleSplit" title="Split View (iPadOS / Windows)">⊞ 분할</button>
+          <button class="btn btn-sm" id="btnToggleBroadcast" title="Broadcast Input to All Panes">📡 동시입력</button>
+          <button class="btn btn-sm hide-mobile" id="btnToggleSearch" title="Find in Terminal (Ctrl+Shift+F)">🔍</button>
+          <button class="btn btn-sm" id="btnToggleKeys" title="Toggle Extended Touch Keyboard">⌨ 키바</button>
+          <button class="btn btn-sm" id="btnToggleDock" title="Snippets &amp; Quick SFTP Side Panel">⚡ 패널</button>
+        </div>
+      </header>
+
+      <!-- 1. HOSTS VAULT VIEW -->
+      <section class="view-panel active" id="view-hosts">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title">Hosts</h1>
+            <div class="view-sub">iPadOS · iOS · Android · Windows 어디서든 세션이 끊기지 않고 유지되는 SSH/SFTP 호스트 보관함</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn" id="btnOpenLocalTop">💻 로컬 셸</button>
+            <button class="btn btn-primary" id="btnNewHost">＋ 새 호스트 추가</button>
+          </div>
+        </div>
+
+        <div class="filter-row">
+          <input type="search" class="search-input" id="hostSearchInput" placeholder="호스트 이름, IP, 사용자, 태그 검색..." autocapitalize="off" />
+          <select class="form-input" id="hostGroupFilter" style="width:auto;min-width:140px;">
+            <option value="">전체 그룹</option>
+          </select>
+        </div>
+
+        <div id="hostsContainer"></div>
+      </section>
+
+      <!-- 2. ACTIVE TERMINAL VIEW -->
+      <section class="view-panel" id="view-terminal">
+        <div class="terminal-workspace">
+          <div class="terminal-panes" id="terminalPanes">
+            <div class="empty-state" id="terminalEmptyState">
+              <div style="font-size:44px;">🖥</div>
+              <h3>열려 있는 터미널 세션이 없습니다</h3>
+              <p>좌측 Hosts 목록에서 서버를 클릭하거나 상단 빠른 연결창에 <code>user@host</code>를 입력하세요. 한 번 열린 세션은 기기를 전환해도 백그라운드에서 그대로 유지됩니다.</p>
+              <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+                <button class="btn btn-primary" id="btnEmptyLocal">⚡ Local Bash 시작</button>
+                <button class="btn" id="btnEmptyHosts">호스트 목록 보기</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Terminal Search Box -->
+          <div class="term-search-box" id="termSearchBox">
+            <input type="text" id="termSearchInput" placeholder="터미널 내 검색..." autocapitalize="off" />
+            <button class="btn btn-sm" id="btnSearchPrev">▲</button>
+            <button class="btn btn-sm" id="btnSearchNext">▼</button>
+            <button class="btn btn-sm" id="btnSearchClose">✕</button>
+          </div>
+
+          <!-- Right Side Dock (Matches Termius @id/tablet_side_panel) -->
+          <aside class="side-dock" id="sideDock">
+            <div class="dock-tabs">
+              <button class="dock-tab active" data-dock="snippets">⚡ Snippets</button>
+              <button class="dock-tab" data-dock="quicksftp">📂 Quick Files</button>
+              <button class="dock-tab" data-dock="appearance">🎨 Theme</button>
+            </div>
+            <div class="dock-body" id="dockBody"></div>
+          </aside>
+        </div>
+
+        <!-- Termius Smart Command Autocomplete Bar -->
+        <div class="autocomplete-strip" id="autocompleteStrip"></div>
+
+        <!-- Termius Extended Touch Keyboard Bar (iOS / iPadOS / Android / Touch Windows) -->
+        <div class="extra-keys-panel" id="extraKeysPanel">
+          <div class="ek-row">
+            <button class="ek-btn" data-ek="esc">ESC</button>
+            <button class="ek-btn" data-ek="tab">TAB</button>
+            <button class="ek-btn" data-ek="ctrl" id="ekCtrl">CTRL</button>
+            <button class="ek-btn" data-ek="alt" id="ekAlt">ALT</button>
+            <button class="ek-btn" data-ek="up">↑</button>
+            <button class="ek-btn" data-ek="down">↓</button>
+            <button class="ek-btn" data-ek="left">←</button>
+            <button class="ek-btn" data-ek="right">→</button>
+            <button class="ek-btn ek-accent" data-ek="paste">붙여넣기</button>
+            <button class="ek-btn ek-accent" data-ek="copy">복사</button>
+            <button class="ek-btn" data-ek="kbd">⌨ 키보드</button>
+          </div>
+          <div class="ek-row">
+            <button class="ek-btn" data-seq="-">-</button>
+            <button class="ek-btn" data-seq="/">/</button>
+            <button class="ek-btn" data-seq="|">|</button>
+            <button class="ek-btn" data-seq="~">~</button>
+            <button class="ek-btn" data-seq="_">_</button>
+            <button class="ek-btn" data-seq=":">:</button>
+            <button class="ek-btn" data-seq="*">*</button>
+            <button class="ek-btn" data-seq="&amp;">&amp;</button>
+            <button class="ek-btn" data-ek="home">HOME</button>
+            <button class="ek-btn" data-ek="end">END</button>
+            <button class="ek-btn" data-ek="pgup">PGUP</button>
+            <button class="ek-btn" data-ek="pgdn">PGDN</button>
+            <button class="ek-btn" data-ctrl="c" style="color:#ff8082;">^C</button>
+            <button class="ek-btn" data-ctrl="d">^D</button>
+            <button class="ek-btn" data-ctrl="z">^Z</button>
+            <button class="ek-btn" data-ctrl="l">^L</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. DUAL-PANE SFTP VIEW -->
+      <section class="view-panel" id="view-sftp">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title">Dual-Pane SFTP</h1>
+            <div class="view-sub">iOS/iPadOS 파일 앱 저장 · 공유 시트(AirDrop) 내보내기 · 드래그&amp;드롭 업로드 · 원격 텍스트 편집기</div>
+          </div>
+        </div>
+
+        <div class="sftp-dual">
+          <!-- Left Pane -->
+          <div class="sftp-pane" id="sftpPaneLeft">
+            <div class="sftp-toolbar">
+              <div class="sftp-top-row">
+                <select id="sftpHostLeft"></select>
+                <button class="btn btn-sm" id="sftpUpLeft" title="상위 폴더">⬆</button>
+                <button class="btn btn-sm" id="sftpRefreshLeft" title="새로고침">↻</button>
+                <button class="btn btn-sm" id="sftpMkdirLeft" title="새 폴더">＋폴더</button>
+                <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+                  ⬆ 업로드
+                  <input type="file" id="sftpUploadLeft" multiple style="display:none;" />
+                </label>
+              </div>
+              <div class="sftp-path-row">
+                <input type="text" class="sftp-path-input" id="sftpPathLeft" value="~" autocapitalize="off" />
+                <button class="btn btn-sm" id="sftpGoLeft">이동</button>
+              </div>
+            </div>
+            <div class="sftp-list" id="sftpListLeft"></div>
+          </div>
+
+          <!-- Right Pane -->
+          <div class="sftp-pane" id="sftpPaneRight">
+            <div class="sftp-toolbar">
+              <div class="sftp-top-row">
+                <select id="sftpHostRight"></select>
+                <button class="btn btn-sm" id="sftpUpRight" title="상위 폴더">⬆</button>
+                <button class="btn btn-sm" id="sftpRefreshRight" title="새로고침">↻</button>
+                <button class="btn btn-sm" id="sftpMkdirRight" title="새 폴더">＋폴더</button>
+                <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+                  ⬆ 업로드
+                  <input type="file" id="sftpUploadRight" multiple style="display:none;" />
+                </label>
+              </div>
+              <div class="sftp-path-row">
+                <input type="text" class="sftp-path-input" id="sftpPathRight" value="/tmp" autocapitalize="off" />
+                <button class="btn btn-sm" id="sftpGoRight">이동</button>
+              </div>
+            </div>
+            <div class="sftp-list" id="sftpListRight"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. SNIPPETS VIEW -->
+      <section class="view-panel" id="view-snippets">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title">Snippets</h1>
+            <div class="view-sub">자주 사용하는 명령어 스크립트를 저장하고 열린 터미널에 원터치로 실행합니다</div>
+          </div>
+          <button class="btn btn-primary" id="btnNewSnippet">＋ 새 스니펫</button>
+        </div>
+        <div class="list-grid" id="snippetsGrid"></div>
+      </section>
+
+      <!-- 5. KEYCHAIN VIEW -->
+      <section class="view-panel" id="view-keychain">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title">SSH Keychain</h1>
+            <div class="view-sub">Ed25519 / RSA 4096 키 생성, 개인키 가져오기 및 원격 서버 원클릭 공개키 등록 (ssh-copy-id)</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn" id="btnImportKey">📥 개인키 가져오기</button>
+            <button class="btn btn-primary" id="btnGenerateKey">🔑 새 SSH 키 생성</button>
+          </div>
+        </div>
+        <div class="list-grid" id="keysGrid"></div>
+      </section>
+
+      <!-- 6. PORT FORWARDING VIEW -->
+      <section class="view-panel" id="view-portforward">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title">Port Forwarding</h1>
+            <div class="view-sub">Local (-L), Remote (-R), Dynamic SOCKS5 (-D) SSH 터널링 규칙 관리 및 실시간 기동</div>
+          </div>
+          <button class="btn btn-primary" id="btnNewPF">＋ 포트 포워딩 추가</button>
+        </div>
+        <div class="list-grid" id="pfGrid"></div>
+      </section>
+
+      <!-- 7. KNOWN HOSTS & VAULT BACKUP VIEW -->
+      <section class="view-panel" id="view-knownhosts">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title">Known Hosts &amp; Vault Backup</h1>
+            <div class="view-sub">신뢰된 원격 SSH 서버 지문(Fingerprint) 관리 및 호스트/스니펫 JSON 백업·복원</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a href="/api/vault/export" class="btn" style="text-decoration:none;">📤 Vault JSON 백업</a>
+            <label class="btn btn-primary" style="cursor:pointer;">
+              📥 Vault 복원
+              <input type="file" id="vaultImportFile" accept=".json" style="display:none;" />
+            </label>
+          </div>
+        </div>
+        <div class="list-grid" id="knownHostsGrid"></div>
+      </section>
+
+      <!-- 8. THEMES & FONTS VIEW (64 Extracted Termius Schemes + 7 Nerd Fonts) -->
+      <section class="view-panel" id="view-themes">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title">Themes &amp; Typography</h1>
+            <div class="view-sub">Termius v8.0.2 XAPK에서 추출한 공식 64개 컬러 테마 및 7종 Nerd Font / 글자 크기 설정</div>
+          </div>
+        </div>
+
+        <div class="item-card" style="margin-bottom:18px;">
+          <div class="form-row-2">
+            <div class="form-row">
+              <label>터미널 폰트 (Termius XAPK 내장 Nerd Fonts)</label>
+              <select class="form-input" id="prefFontFamily">
+                <option value="'JetBrainsMono NF', monospace">JetBrains Mono Nerd Font</option>
+                <option value="'FiraCode NF', monospace">Fira Code Nerd Font</option>
+                <option value="'MesloLGS NF', monospace">MesloLGS Nerd Font (Powerlevel10k)</option>
+                <option value="'CascadiaCode PL', monospace">Cascadia Code PL</option>
+                <option value="'Source Code Pro', monospace">Source Code Pro</option>
+                <option value="'IBM Plex Mono', monospace">IBM Plex Mono</option>
+                <option value="'Ubuntu Mono', monospace">Ubuntu Mono</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label>글자 크기 (<span id="prefFontSizeLabel">14</span>px) — 터미널 핀치 줌 지원</label>
+              <input type="range" min="10" max="26" step="1" value="14" id="prefFontSize" class="form-input" style="padding:6px;" />
+            </div>
+          </div>
+          <div class="form-row-2" style="margin-top:6px;">
+            <div class="form-row">
+              <label>커서 모양</label>
+              <select class="form-input" id="prefCursorStyle">
+                <option value="block">Block (█)</option>
+                <option value="bar">Bar (▏)</option>
+                <option value="underline">Underline (_)</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label>커서 깜빡임</label>
+              <select class="form-input" id="prefCursorBlink">
+                <option value="true">켜기 (Blink On)</option>
+                <option value="false">끄기 (Steady)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="filter-row">
+          <input type="search" class="search-input" id="themeSearchInput" placeholder="64개 테마 검색 (예: Termius Dark, Dracula, Tokyo Night, Catppuccin, Nord...)" />
+        </div>
+        <div class="theme-grid" id="themesGrid"></div>
+      </section>
+
+      <!-- Mobile Bottom Tab Bar (iOS / Android) -->
+      <nav class="mobile-nav" id="mobileNav">
+        <button class="mob-tab active" data-view="hosts">
+          <span class="mob-ico">🖥</span>
+          <span>Hosts</span>
+        </button>
+        <button class="mob-tab" data-view="terminal">
+          <span class="mob-ico">⌨️</span>
+          <span>Terminal</span>
+        </button>
+        <button class="mob-tab" data-view="sftp">
+          <span class="mob-ico">📂</span>
+          <span>SFTP</span>
+        </button>
+        <button class="mob-tab" data-view="snippets">
+          <span class="mob-ico">⚡</span>
+          <span>Snippets</span>
+        </button>
+        <button class="mob-tab" data-view="keychain">
+          <span class="mob-ico">🔑</span>
+          <span>Keys</span>
+        </button>
+        <button class="mob-tab" data-view="themes">
+          <span class="mob-ico">🎨</span>
+          <span>Themes</span>
+        </button>
+      </nav>
+    </main>
+  </div>
+
+  <!-- Universal Modal Container -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span id="modalTitle">Modal</span>
+        <button class="btn btn-sm" id="modalCloseBtn">✕</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-footer" id="modalFooter"></div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="/vendor/xterm.js"></script>
+  <script src="/vendor/addon-fit.js"></script>
+  <script src="/vendor/addon-web-links.js"></script>
+  <script src="/vendor/addon-search.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
